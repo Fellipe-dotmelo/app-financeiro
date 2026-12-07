@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Finanças</title>
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Finanças">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="title">Resumo do mês</h1>
+    <button id="syncBtn" class="sync" title="Sincronizar" aria-label="Sincronizar"><span id="syncDot"></span></button>
+  </header>
+
+  <main>
+    <!-- MÊS -->
+    <section id="view-mes" class="view active">
+      <div class="month-nav">
+        <button id="prevMonth" aria-label="Mês anterior">‹</button>
+        <strong id="monthLabel"></strong>
+        <button id="nextMonth" aria-label="Próximo mês">›</button>
+      </div>
+      <div class="cards">
+        <div class="card in"><span>Receitas</span><b id="sumIn"></b><small id="sumInPend"></small></div>
+        <div class="card out"><span>Despesas</span><b id="sumOut"></b><small id="sumOutPend"></small></div>
+        <div class="card bal"><span>Saldo do mês</span><b id="sumBal"></b><small id="sumBalReal"></small></div>
+      </div>
+      <div id="catBox" class="box"></div>
+      <h2>Lançamentos</h2>
+      <ul id="monthList" class="list"></ul>
+    </section>
+
+    <!-- FUTURO -->
+    <section id="view-futuro" class="view">
+      <div class="cards">
+        <div class="card out wide"><span>Total de despesas em aberto</span><b id="futTotal"></b></div>
+      </div>
+      <h2>Compras parceladas em aberto</h2>
+      <ul id="parcList" class="list"></ul>
+      <h2>A pagar por mês</h2>
+      <div id="futMonths"></div>
+    </section>
+
+    <!-- AJUSTES -->
+    <section id="view-ajustes" class="view">
+      <form id="settingsForm" class="box form">
+        <p class="hint">Conecte sua planilha do Google (veja o passo a passo no README do repositório).</p>
+        <label>URL do Apps Script (termina em <code>/exec</code>)
+          <input id="setUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off">
+        </label>
+        <label>Senha (o TOKEN que você colocou no script)
+          <input id="setToken" type="password" autocomplete="off">
+        </label>
+        <div class="row">
+          <button type="submit" class="primary">Salvar e testar</button>
+        </div>
+        <p id="setMsg" class="hint"></p>
+      </form>
+      <div class="box">
+        <p><b>Status:</b> <span id="statusText"></span></p>
+        <p class="hint">Alterações feitas sem internet ficam guardadas no aparelho e são enviadas na próxima sincronização.</p>
+        <div class="row">
+          <button id="syncNow" type="button">Sincronizar agora</button>
+          <button id="exportCsv" type="button">Exportar CSV</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <button id="fab" class="fab" aria-label="Novo lançamento">+</button>
+
+  <nav class="tabbar">
+    <button data-view="mes" class="active"><span>📅</span>Mês</button>
+    <button data-view="futuro"><span>⏳</span>Futuro</button>
+    <button data-view="ajustes"><span>⚙️</span>Ajustes</button>
+  </nav>
+
+  <dialog id="entryDialog">
+    <form id="entryForm" method="dialog" class="form">
+      <h3 id="entryTitle">Novo lançamento</h3>
+      <div class="seg">
+        <label><input type="radio" name="tipo" value="despesa" checked><span>Despesa</span></label>
+        <label><input type="radio" name="tipo" value="receita"><span>Receita</span></label>
+      </div>
+      <label>Descrição <input name="descricao" required maxlength="80" autocomplete="off"></label>
+      <div class="row2">
+        <label>Valor (R$) <input name="valor" inputmode="decimal" required placeholder="0,00" autocomplete="off"></label>
+        <label>Data / vencimento <input name="data" type="date" required></label>
+      </div>
+      <label>Categoria <input name="categoria" list="catList" maxlength="40" autocomplete="off" placeholder="Ex.: Mercado, Salário"></label>
+      <datalist id="catList"></datalist>
+      <div id="repeatBox">
+        <label>Repetição
+          <select name="repeticao">
+            <option value="unica">Única</option>
+            <option value="parcelada">Parcelada (divide o valor total)</option>
+            <option value="mensal">Fixa mensal (repete o mesmo valor)</option>
+          </select>
+        </label>
+        <label id="qtdBox" hidden>Quantidade de meses/parcelas <input name="qtd" type="number" min="2" max="120" value="2"></label>
+        <p id="repeatHint" class="hint"></p>
+      </div>
+      <label class="check"><input type="checkbox" name="pago"> <span id="pagoLabel">Já está pago</span></label>
+      <div class="row">
+        <button type="button" id="deleteBtn" class="danger" hidden>Excluir</button>
+        <span class="spacer"></span>
+        <button type="button" id="cancelBtn">Cancelar</button>
+        <button type="submit" class="primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="deleteDialog">
+    <form method="dialog" class="form">
+      <h3>Excluir lançamento</h3>
+      <p>Este lançamento faz parte de uma série. O que deseja excluir?</p>
+      <div class="col">
+        <button value="one">Só este</button>
+        <button value="future">Este e os próximos</button>
+        <button value="all" class="danger">Todos da série</button>
+        <button value="cancel">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
