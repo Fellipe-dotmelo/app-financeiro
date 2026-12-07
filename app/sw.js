@@ -1,6 +1,6 @@
 // Service worker: guarda os arquivos do app para abrir rápido e offline.
 // Ao mudar qualquer arquivo do app, aumente a versão abaixo.
-const CACHE = 'financas-v1';
+const CACHE = 'financas-v2';
 const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 

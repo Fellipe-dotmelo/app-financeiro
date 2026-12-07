@@ -2,11 +2,13 @@
   --bg: #f4f6f8; --fg: #111827; --muted: #6b7280; --card: #ffffff; --line: #e5e7eb;
   --brand: #0f766e; --in: #15803d; --out: #b91c1c; --warn: #b45309;
   --radius: 14px;
+  --c-in: #257de0; --c-out: #f47230; --grid: #e5e7eb; --tick: #666666;
   --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #0b1210; --fg: #e5e7eb; --muted: #9ca3af; --card: #151d1b; --line: #26302e;
-          --in: #4ade80; --out: #f87171; --warn: #fbbf24; }
+          --in: #4ade80; --out: #f87171; --warn: #fbbf24;
+          --c-in: #338ced; --c-out: #e76624; --grid: #2c3533; --tick: #9c9c9c; }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg);
@@ -48,8 +50,22 @@ h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 .box:empty { display: none; }
 .bar { margin: 8px 0; font-size: 14px; }
 .bar .lbl { display: flex; justify-content: space-between; }
-.bar .track { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 3px; }
-.bar .fill { height: 100%; background: var(--out); }
+.bar .track { height: 8px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 3px; }
+.bar .fill { height: 100%; background: var(--c-out); border-radius: 0 4px 4px 0; }
+.bar small { color: var(--muted); margin-left: 4px; }
+.chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.legend { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+.legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 6px; }
+.sw.in { background: var(--c-in); } .sw.out { background: var(--c-out); }
+#flowChart svg { width: 100%; height: auto; display: block; }
+#flowChart .grid { stroke: var(--grid); stroke-width: 1; }
+#flowChart .grid.base { stroke: var(--tick); }
+#flowChart .tick { font-size: 10px; fill: var(--tick); }
+#flowChart .tick.strong { fill: var(--fg); font-weight: 700; }
+#flowChart .b-in { fill: var(--c-in); } #flowChart .b-out { fill: var(--c-out); }
+#flowChart .hit { fill: transparent; cursor: pointer; }
+#flowChart .mgrp.sel .hit { fill: var(--grid); opacity: .5; }
+#flowInfo { margin-top: 6px; }
 
 .list { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: var(--radius); border: 1px solid var(--line); overflow: hidden; }
 .list:empty::after { content: "Nada por aqui."; display: block; padding: 16px; color: var(--muted); text-align: center; }

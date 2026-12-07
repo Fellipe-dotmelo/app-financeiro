@@ -33,7 +33,13 @@
         <div class="card out"><span>Despesas</span><b id="sumOut"></b><small id="sumOutPend"></small></div>
         <div class="card bal"><span>Saldo do mês</span><b id="sumBal"></b><small id="sumBalReal"></small></div>
       </div>
-      <div id="catBox" class="box"></div>
+      <div class="box chart">
+        <div class="chart-head"><b>Entradas x Saídas</b>
+          <span class="legend"><i class="sw in"></i>Entradas <i class="sw out"></i>Saídas</span></div>
+        <div id="flowChart"></div>
+        <p id="flowInfo" class="hint"></p>
+      </div>
+      <div id="catBox" class="box chart"></div>
       <h2>Lançamentos</h2>
       <ul id="monthList" class="list"></ul>
     </section>

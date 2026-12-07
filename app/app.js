@@ -147,14 +147,88 @@ function renderMonth() {
   $('#sumBal').className = bal < 0 ? 'neg' : 'pos';
   $('#sumBalReal').textContent = `já realizado (recebido − pago): ${money(inPaid - outPaid)}`;
 
-  const cats = {};
-  outs.forEach(x => { const c = x.categoria || 'Sem categoria'; cats[c] = (cats[c] || 0) + Number(x.valor); });
-  const entries = Object.entries(cats).sort((a, b) => b[1] - a[1]);
-  $('#catBox').innerHTML = entries.length ? '<b>Despesas por categoria</b>' + entries.map(([c, v]) => `
-    <div class="bar"><div class="lbl"><span>${esc(c)}</span><span>${money(v)}</span></div>
-    <div class="track"><div class="fill" style="width:${outT ? (v / outT * 100).toFixed(1) : 0}%"></div></div></div>`).join('') : '';
+  renderFlowChart();
+  renderCategoryChart(outs, outT);
 
   $('#monthList').innerHTML = list.map(it => itemRow(it)).join('');
+}
+
+/* ---------- Gráfico: entradas x saídas (6 meses até o mês exibido) ---------- */
+function monthTotals(key) {
+  let inT = 0, outT = 0;
+  items.forEach(x => {
+    if (monthKey(x.data) !== key) return;
+    if (x.tipo === 'receita') inT += Number(x.valor) || 0; else outT += Number(x.valor) || 0;
+  });
+  return { key, inT: round2(inT), outT: round2(outT) };
+}
+function shortMonth(key) {
+  const [y, m] = key.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '') + '/' + String(y).slice(2);
+}
+function compact(v) {
+  if (v >= 1e6) return (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi';
+  if (v >= 1e3) return (v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil';
+  return String(Math.round(v));
+}
+function niceMax(v) {
+  if (v <= 0) return 100;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const f of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (f * p >= v) return f * p;
+  return 10 * p;
+}
+function barPath(x, y, w, h) { // barra com topo arredondado (4px) apoiada na base
+  if (h <= 0) return '';
+  const r = Math.min(4, w / 2, h);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function renderFlowChart() {
+  const months = [];
+  for (let i = 5; i >= 0; i--) months.push(monthTotals(monthKey(addMonths(viewMonth + '-01', -i))));
+  const W = 340, H = 170, L = 44, R = 6, T = 8, B = 22;
+  const pw = W - L - R, ph = H - T - B;
+  const max = niceMax(Math.max(...months.map(m => Math.max(m.inT, m.outT))));
+  const y = v => T + ph - (v / max) * ph;
+  const slot = pw / months.length, bw = Math.min(16, (slot - 14) / 2);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas dos últimos 6 meses">`;
+  [0, 0.5, 1].forEach(f => {
+    const yy = y(max * f);
+    svg += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" class="grid${f === 0 ? ' base' : ''}"/>`;
+    svg += `<text x="${L - 6}" y="${yy + 4}" text-anchor="end" class="tick">${compact(max * f)}</text>`;
+  });
+  months.forEach((m, i) => {
+    const cx = L + slot * i + slot / 2;
+    const sel = m.key === viewMonth;
+    svg += `<g class="mgrp${sel ? ' sel' : ''}" data-month="${m.key}">`;
+    svg += `<rect x="${L + slot * i}" y="${T}" width="${slot}" height="${ph + B}" class="hit"/>`;
+    svg += `<path d="${barPath(cx - bw - 1, y(m.inT), bw, T + ph - y(m.inT))}" class="b-in"/>`;
+    svg += `<path d="${barPath(cx + 1, y(m.outT), bw, T + ph - y(m.outT))}" class="b-out"/>`;
+    svg += `<text x="${cx}" y="${H - 6}" text-anchor="middle" class="tick${sel ? ' strong' : ''}">${shortMonth(m.key)}</text>`;
+    svg += `<title>${shortMonth(m.key)}: entradas ${money(m.inT)}, saídas ${money(m.outT)}</title></g>`;
+  });
+  svg += '</svg>';
+  $('#flowChart').innerHTML = svg;
+  const cur = months[months.length - 1];
+  const bal = round2(cur.inT - cur.outT);
+  $('#flowInfo').innerHTML = `${esc(monthLabel(cur.key))}: entradas <b>${money(cur.inT)}</b> · saídas <b>${money(cur.outT)}</b> · saldo <b class="${bal < 0 ? 'neg' : 'pos'}">${money(bal)}</b><br>Toque em um mês do gráfico para ver o resumo dele.`;
+}
+
+/* ---------- Gráfico: gastos por categoria ---------- */
+function renderCategoryChart(outs, outT) {
+  const cats = {};
+  outs.forEach(x => { const c = x.categoria || 'Sem categoria'; cats[c] = (cats[c] || 0) + Number(x.valor); });
+  let entries = Object.entries(cats).sort((a, b) => b[1] - a[1]);
+  if (entries.length > 7) {
+    const rest = entries.slice(6).reduce((s, e) => s + e[1], 0);
+    entries = entries.slice(0, 6).concat([['Outras', rest]]);
+  }
+  const top = entries.length ? entries[0][1] : 0;
+  $('#catBox').innerHTML = entries.length ? '<div class="chart-head"><b>Gastos por categoria</b><span class="hint">% das despesas do mês</span></div>' +
+    entries.map(([c, v]) => {
+      const pct = outT ? v / outT * 100 : 0;
+      return `<div class="bar"><div class="lbl"><span>${esc(c)}</span><span>${money(v)} <small>${pct.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}%</small></span></div>
+      <div class="track"><div class="fill" style="width:${top ? (v / top * 100).toFixed(1) : 0}%"></div></div></div>`;
+    }).join('') : '';
 }
 
 function renderFuture() {
@@ -212,6 +286,10 @@ $('#prevMonth').onclick = () => { viewMonth = monthKey(addMonths(viewMonth + '-0
 $('#nextMonth').onclick = () => { viewMonth = monthKey(addMonths(viewMonth + '-01', 1)); renderMonth(); };
 $('#syncBtn').onclick = () => { if (!settings.url) toast('Conecte a planilha em Ajustes.'); sync(); };
 $('#syncNow').onclick = () => sync();
+$('#flowChart').addEventListener('click', e => {
+  const g = e.target.closest('[data-month]');
+  if (g && g.dataset.month !== viewMonth) { viewMonth = g.dataset.month; renderMonth(); }
+});
 
 /* ================= Lista: marcar pago / editar ================= */
 document.addEventListener('click', e => {
